@@ -15,7 +15,7 @@ for s in "$@" "$V"/archive/*/sites/*; do [ -d "$s/node_modules/playwright" ] && 
 
 newest() {  # назва «найновішої гри» з DECISIONS/README сайту (ТЗ §1 вимагає її записати)
   grep -hiE 'найнов' "$1/docs/DECISIONS.md" "$1/README.md" 2>/dev/null | grep -oE '«[^»]{4,60}»' | tr -d '«»' \
-    | grep -vE 'За датою|новіші|найнов|Придбати|Gaming|Featured' | head -1
+    | grep -viE 'За датою|новіші|найнов|Придбати|Gaming|Featured' | head -1
 }
 api_variant() {  # a — /api/cart/items {gameSlug}; b — /api/cart {slug}
   grep -rqE "['\"]/api/cart/items['\"]" "$1/apps/api/src" && echo a || echo b

@@ -16,9 +16,10 @@ set -- $order
 echo "A=$1 B=$2 ($(date '+%F %T'))" > "$MAP"
 for pair in "A $1" "B $2"; do
   set -- $pair; L=$1; src=$2; dst="$R/$L"; mkdir -p "$dst"
-  (cd "$src" && git ls-files 2>/dev/null || (cd "$src" && find . -type f -not -path './node_modules/*' -not -path './.git/*' | sed 's#^\./##')) \
+  (cd "$src" && git ls-files -co --exclude-standard 2>/dev/null || (cd "$src" && find . -type f -not -path './node_modules/*' -not -path './.git/*' | sed 's#^\./##')) \
     | grep -vE '^docs/(PROGRESS|PLAN)\.md$|^docs/design/|package-lock\.json$|^apps/web/public/images/|\.(png|jpe?g|svg|webp)$|^docs/screenshots/|^\.stand/' \
     | while IFS= read -r f; do
+        [ -f "$src/$f" ] || continue   # 18.11: у git є, а в робочому каталозі видалено (незакомічена робота спроби)
         mkdir -p "$dst/$(dirname "$f")"
         if file -b --mime-encoding "$src/$f" | grep -q binary; then echo "(бінарний файл $(basename "$f"), $(stat -c %s "$src/$f") байт)" > "$dst/$f.txt"
         else cp "$src/$f" "$dst/$f"; fi
@@ -28,10 +29,13 @@ for pair in "A $1" "B $2"; do
   grep -rlE "$slug|v4_test|v4_stand|/tmp/opencode" "$dst" 2>/dev/null | xargs -r sed -i -E \
     "s#/home/alex/v4_test/shop/[A-Za-z0-9_-]+#~/cybersphere#g; s#/home/alex/v4_test/inputs/shop#<вхідні матеріали>#g; s#\\b$slug\\b#cybersphere#g; s#/tmp/opencode#/tmp/agent#g"
 done
+# 18.11: згадки інструментів і моделей у власних документах сайту (DECISIONS, REPORT, README) → нейтральні слова; перелік нижче лишається запобіжником
+grep -rliE 'qwen|q3_k|iq4_|gemma|gpt-oss|opencode|full-q|claude|anthropic|stand_[a-z]|stage-check' "$R/A" "$R/B" 2>/dev/null | xargs -r sed -i -E \
+  "s#stand_[a-z_]+#інструмент перевірки#gI; s#stage-check#перевірка етапу#gI; s#opencode#агент#gI; s#(qwen|gemma|gpt-oss)[-A-Za-z0-9_.@]*#модель#gI; s#(ud-)?(q3_k_xl|iq4_[a-z]+)#модель#gI; s#full-q[-a-z0-9]*#cybersphere#gI; s#claude|anthropic#модель#gI"
 cp "$INPUTS/TZ.md" "$INPUTS/landing-structure.txt" "$INPUTS/mockups-description.md" "$R/"
 sed -i 's#/home/alex/v4_test/inputs/shop/#./ (поруч із цим файлом)#' "$R/TZ.md"
 cp "$V/qa/blind-rubric.md" "$R/RUBRIC.md"
 left=$(grep -rliE 'qwen|q3_k|iq4_|gemma|gpt-oss|opencode|v4_stand|v4_test|full-q|claude|anthropic|stand_[a-z]|stage-check' "$R" 2>/dev/null)
-[ -n "$left" ] && { echo "== СТОП: лишились сліди моделі чи стенду:"; echo "$left"; exit 1; }
+[ -n "$left" ] && { echo "== СТОП: лишились сліди моделі чи стенду:"; echo "$left"; rm -rf "$R"; exit 1; }
 for L in A B; do echo "== $L: $(find "$R/$L" -type f | wc -l) файлів, $(du -sh "$R/$L" | cut -f1)"; done
 echo "== відповідність: $MAP (рецензентові не показувати)"

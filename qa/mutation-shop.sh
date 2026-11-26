@@ -8,7 +8,7 @@
 # Що мутуємо (однаково для всіх моделей, незалежно від структури):
 #   api — увесь apps/api/src, крім точок входу й підключення до БД (main/server/db); тести — усі тести API моделі
 #         (unit + інтеграційні) на справжньому Postgres у тимчасовому контейнері; паралельність 1 (спільна БД).
-#   web — apps/web/src/lib (стан каталогу, API-клієнт, форматування); тести — усі тести вебчастини (jsdom).
+#   web — уся логіка фронтенду у файлах apps/web/src/**/*.ts (без .tsx і тестової обв'язки); тести — усі тести вебчастини (jsdom).
 # Каталог сайту не змінюється: робота — у копії <вихідний>/work (видаляється в кінці, лишаються звіти).
 # Вихід: <вихідний>/{api,web}/mutation.json (+ html), summary.json, stryker-*.log.
 set -u
@@ -54,7 +54,9 @@ run_part() {  # $1 — api|web
   if [ "$part" = api ]; then cfg=$API_CFG; dir=$API_DIR; conc=1
     mutate='["apps/api/src/**/*.ts", "!apps/api/src/**/{main,server,db,index}.ts", "!apps/api/src/lib/db.ts", "!apps/api/src/**/*.d.ts"]'
   else cfg=$WEB_CFG; dir=$WEB_DIR; conc=4
-    mutate='["apps/web/src/lib/**/*.{ts,tsx}", "!apps/web/src/lib/{setup,test-utils,setupTests}.{ts,tsx}", "!apps/web/src/**/*.test.{ts,tsx}", "!apps/web/src/**/*.d.ts"]'
+    # 18.11: було лише apps/web/src/lib — у сайтів без такого каталогу мутантів не було взагалі. Тепер однакове правило для будь-якої
+    # розкладки: уся логіка фронтенду у файлах .ts (API-клієнт, фільтри, форматування, хуки), без компонентів .tsx і тестової обв'язки
+    mutate='["apps/web/src/**/*.ts", "!apps/web/src/**/*.{test,spec}.ts", "!apps/web/src/**/*.d.ts", "!apps/web/src/test/**", "!apps/web/src/tests/**", "!apps/web/src/__tests__/**", "!apps/web/src/mocks/**", "!apps/web/src/**/{setup,setupTests,test-utils,msw}.ts"]'
   fi
   # спільний кореневий конфіг (тести api і web разом) → окремий конфіг лише з тестами цієї частини
   if [ "$dir" = . ]; then
@@ -75,6 +77,14 @@ const b: any = base;
 export default { ...b, root: '$dir', test: { ...b.test, coverage: { enabled: false } } };
 EOV
     cfg="vitest.stryker-$part.config.ts"; dir=.
+    # 18.11: тести, що читають файли відносно каталогу застосунку (process.cwd() + '/src/index.css'), у make test ідуть з apps/web,
+    # а тут cwd — корінь пісочниці. Незмінені копії поруч: мутанти й тести лишаються в apps/web (root), сюди vitest не заходить
+    if [ "$part" = web ]; then
+      for e in "$WEB_DIR"/* ; do
+        b=$(basename "$e"); case "$b" in node_modules|dist|coverage|package.json|tsconfig.json|vite.config.*|vitest.config.*) continue;; esac
+        [ -e "$b" ] || cp -a "$e" "$b"
+      done
+    fi
   fi
   # шляхи mutate — відносно кореня Stryker (каталог конфігу vitest)
   local rel=""; [ "$dir" != . ] && rel="$dir/"

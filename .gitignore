@@ -8,3 +8,8 @@ __pycache__/
 HOLD-*
 .lock
 mutation/
+# журнали замірів і запити — результати, не стенд
+*.log
+bench-tune*/req/
+bench-tune*/results-*.txt
+node_modules/

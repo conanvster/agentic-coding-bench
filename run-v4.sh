@@ -322,6 +322,8 @@ $ABILITIES
 
       session=""; gate_rc=1
       attempt=0; noprog=0
+      # 18.11: RESUME_STAGE/RESUME_ATTEMPT — перервану ззовні спробу (вимкнення ПК) перезапустити під її ж номером, без зайвих спроб
+      [ "$sid" = "${RESUME_STAGE:-}" ] && attempt=$(( ${RESUME_ATTEMPT:-1} - 1 ))
       while [ "$attempt" -lt "$ATTEMPTS" ]; do
         attempt=$((attempt + 1))
         # бюджет задачі — жорсткий: спроба не довша за залишок (раніше перевірявся лише на початку етапу)
